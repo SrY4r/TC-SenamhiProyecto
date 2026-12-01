@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analizador SENAMHI - Alerta de Heladas</title>
+    <style>
+        :root { --primary: #4f46e5; --bg: #f3f4f6; --text: #1f2937; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; --bd: #d1d5db; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 1100px; margin: 0 auto; }
+        .header { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-left: 6px solid var(--primary); display: flex; align-items: center; gap: 15px; }
+        .header h1 { margin: 0; font-size: 24px; }
+        .grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .card h2 { margin-top: 0; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+        .step-badge { background: var(--primary); color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+        textarea { width: 100%; height: 100px; padding: 10px; border: 1px solid var(--bd); border-radius: 6px; font-family: monospace; font-size: 14px; box-sizing: border-box; margin-bottom: 15px; }
+        button { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #4338ca; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th { background: #111827; color: white; padding: 10px; text-align: left; }
+        td { padding: 10px; border-bottom: 1px solid #e5e7eb; }
+        .token-badge { background: #e0e7ff; color: #3730a3; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-weight: bold; font-size: 12px; }
+        .resultado { padding: 20px; border-radius: 8px; margin-top: 20px; font-weight: bold; text-align: center; font-size: 18px; }
+        .res-exito { background: #d1fae5; color: #065f46; border: 2px solid var(--success); }
+        .res-peligro { background: #fee2e2; color: #991b1b; border: 2px solid var(--danger); }
+        .res-advertencia { background: #fef3c7; color: #92400e; border: 2px solid var(--warning); }
+        .error-box { background: #fef2f2; border-left: 4px solid var(--danger); padding: 15px; margin-top: 15px; color: #991b1b; font-family: monospace; font-size: 13px; }
+        
+        /* Estilos para Autómatas y Árbol */
+        .tabs button { width: auto; padding: 8px 12px; background: #e8edf6; color: var(--primary); margin: 0 4px 6px 0; font-size: 13px; }
+        .tabs button.on { background: var(--primary); color: white; }
+        .g-wrap { overflow: auto; border: 1px solid var(--bd); border-radius: 8px; padding: 10px; background: #fff; }
+        .g-nodo { fill: #fff; stroke: var(--primary); stroke-width: 1.6; }
+        .g-fin { fill: none; } .g-linea { stroke: #44506b; stroke-width: 1.3; fill: none; } .g-flecha { fill: #44506b; }
+        .g-etq { fill: #8a2d00; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; } .g-q { fill: var(--text); font-size: 11px; }
+        pre.q { background: #f4f6fa; border: 1px solid var(--bd); border-radius: 6px; padding: 10px; font: 13px Consolas,monospace; white-space: pre-wrap; }
+        .tree ul { list-style: none; margin: 0; padding-left: 20px; border-left: 1px dashed #b8c2d6; }
+        .tree li { margin: 2px 0; font: 13px Consolas,monospace; }
+        .nt { color: var(--primary); font-weight: 700; } .tk { color: #8a4b00; } .lx { color: var(--success); font-weight: 700; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div style="font-size: 30px;">📡</div>
+            <div>
+                <h1>Estación Receptora Puno</h1>
+                <p>Analizador formal de señales satelitales - SENAMHI</p>
+            </div>
+        </div>
+        
+        <div class="grid">
+            <div class="card">
+                <h2><span class="step-badge">1</span> Ingresar Mensaje</h2>
+                <form method="POST" enctype="multipart/form-data">
+                    <label style="font-size: 13px; font-weight: bold;">Texto Manual:</label>
+                    <textarea name="trama_manual" placeholder="Ej: HDR#ST01#TMP-05.2#BAT88">{{ trama_ingresada }}</textarea>
+                    <div style="text-align: center; color: #9ca3af; margin: 10px 0; font-size: 12px;">— O —</div>
+                    <div style="margin-bottom: 20px;">
+                        <label style="font-size: 13px; font-weight: bold;">Subir archivo .txt:</label><br>
+                        <input type="file" name="archivo_txt" accept=".txt" style="margin-top: 5px;">
+                    </div>
+                    <button type="submit">▶ ANALIZAR MENSAJE</button>
+                </form>
+                {% if mensaje_operario %}
+                <div class="resultado res-{{ tipo_alerta }}">{{ mensaje_operario }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="card">
+                <h2><span class="step-badge">2</span> Análisis Desglosado</h2>
+                {% if error_lexico %}
+                    <div class="error-box"><strong>❌ Error Léxico (AFD):</strong><br>{{ error_lexico }}</div>
+                {% endif %}
+                {% if error_sintactico %}
+                    <div class="error-box"><strong>❌ Error Sintáctico (Parser LR):</strong><br>{{ error_sintactico }}</div>
+                {% endif %}
+                {% if tokens %}
+                    <p style="color: var(--success); font-weight: bold;">✓ Secuencia desglosada detectada:</p>
+                    <table>
+                        <thead><tr><th>N°</th><th>Lexema</th><th>Token</th><th>Expresión Regular</th></tr></thead>
+                        <tbody>
+                            {% for t in tokens %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><strong>{{ t.lexema }}</strong></td>
+                                <td><span class="token-badge">{{ t.token }}</span></td>
+                                <td style="font-family: monospace; color: #6b7280;">{{ t.regex }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% elif not error_lexico and not error_sintactico and not trama_ingresada %}
+                    <div style="text-align: center; padding: 40px 0; color: #9ca3af;">
+                        <div style="font-size: 40px; margin-bottom: 10px;">⌨️</div>
+                        <p>Esperando ingreso de datos.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- PUNTOS 3, 4 y 5: ÁRBOL Y AUTÓMATAS (Estilo Restaurante) -->
+        {% if arbol_json %}
+        <div class="card">
+            <h2><span class="step-badge">3</span> Árbol Sintáctico</h2>
+            <div id="arbol" class="tree"></div>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h2><span class="step-badge">4</span> Análisis Léxico y Autómatas</h2>
+            <p style="font-size:12px;color:var(--mut);margin:0 0 6px">Selecciona un token para ver su Expresión Regular, AFND y AFD:</p>
+            <div id="selTok" class="tabs"></div>
+            <div id="selTab" class="tabs"></div>
+            <div id="aut"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- Renderizado del Árbol Sintáctico ---
+        const ARBOL = {{ arbol_json | tojson if arbol_json else 'null' }};
+        function renderNodo(n, raiz) {
+            if (n.lexema !== null && (!n.hijos || !n.hijos.length)) {
+                return `<li><span class="tk">${n.etq}</span> → <span class="lx">${n.lexema}</span></li>`;
+            }
+            const h = n.hijos.map(c => renderNodo(c)).join('');
+            const s = `<span class="nt">${n.etq}</span><ul>${h}</ul>`;
+            return raiz ? `<ul><li>${s}</li></ul>` : `<li>${s}</li>`;
+        }
+        if (ARBOL) {
+            document.getElementById('arbol').innerHTML = renderNodo(ARBOL, true);
+        }
+
+        // --- Renderizado de Autómatas (Puntos 3, 4, 5) ---
+        const AUT = {{ automatas | tojson }};
+        let TOK = AUT.length > 0 ? AUT[0].token : '';
+        let TAB = 'er';
+        const TABS = [['er','ER'],['afnd','AFND'],['afd','AFD'],['tabla','TABLA'],['trans','TRANSICIONES'],['quin','QUÍNTUPLA']];
+
+        function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+        
+        function pintarAut() {
+            document.getElementById('selTok').innerHTML = AUT.map(a => 
+                `<button class="${a.token==TOK?'on':''}" onclick="selTok('${a.token}')">${a.token=='LENGUAJE_COMPLETO'?'LENGUAJE COMPLETO':a.token}</button>`
+            ).join('');
+            
+            document.getElementById('selTab').innerHTML = TABS.map(t => 
+                `<button class="${t[0]==TAB?'on':''}" onclick="selTab('${t[0]}')">${t[1]}</button>`
+            ).join('');
+            
+            const a = AUT.find(z => z.token == TOK);
+            const el = document.getElementById('aut');
+            if (!a) { el.innerHTML = ''; return; }
+            
+            let h = '';
+            if (TAB == 'er') h = `<p><b>${a.token}</b></p><pre class="q">${esc(a.er)}</pre>`;
+            if (TAB == 'afnd') h = `<p>AFND con transiciones ε (Thompson): <b>${a.afnd.estados.length}</b> estados.</p><div class="g-wrap">${a.afnd.svg}</div>`;
+            if (TAB == 'afd') h = `<p>AFD equivalente (subconjuntos): <b>${a.afd.estados.length}</b> estados.</p><div class="g-wrap">${a.afd.svg}</div>`;
+            if (TAB == 'tabla') h = `<p>Tabla de transiciones del AFD:</p><div class="g-wrap"><table><tr><th>Estado</th>${a.afd.tabla.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${a.afd.tabla.filas.map(f=>`<tr><td><b>${f.estado}</b></td>${f.celdas.map(c=>`<td class="m">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+            if (TAB == 'trans') h = `<p>Función de transición δ del AFD:</p><pre class="q">${a.afd.transiciones.map(esc).join('\n')}</pre>`;
+            if (TAB == 'quin') h = `<p>Quíntupla del AFD M = (Q, Σ, δ, q0, F)</p><pre class="q">${a.afd.quintupla.map(r=>r[0]+' = '+esc(r[1])).join('\n')}</pre>`;
+            
+            el.innerHTML = h;
+        }
+        
+        function selTok(t) { TOK = t; pintarAut(); }
+        function selTab(t) { TAB = t; pintarAut(); }
+        
+        // Inicializar la sección de autómatas
+        pintarAut();
+    </script>
+</body>
+</html>
